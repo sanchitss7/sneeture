@@ -1,4 +1,38 @@
 <?php
+// ----------------------------
+// Spam Protection
+// ----------------------------
+
+$countFile = 'spam-count.txt';
+
+// Create the counter file if it doesn't exist
+if (!file_exists($countFile)) {
+    file_put_contents($countFile, "0");
+}
+
+// Function to increase spam counter
+function incrementSpamCount($countFile)
+{
+    $count = (int)file_get_contents($countFile);
+    $count++;
+    file_put_contents($countFile, $count);
+}
+
+// Honeypot check
+if (!empty($_POST['website'])) {
+    incrementSpamCount($countFile);
+    exit('Spam detected.');
+}
+
+// Time check (must take at least 3 seconds)
+$formTime = isset($_POST['form_time']) ? (int)$_POST['form_time'] : 0;
+
+if ($formTime === 0 || (time() - $formTime) < 3) {
+    incrementSpamCount($countFile);
+    exit('Spam detected.');
+}
+
+
 // 1. Establish secure API cross-origin response streams
 header("Access-Control-Allow-Origin: *");
 header("Content-Type: text/plain; charset=UTF-8");
@@ -13,7 +47,7 @@ use PHPMailer\PHPMailer\Exception;
 
 // 4. Begin your form request interceptor logic
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
-    
+
     // Extract and sanitize inputs from the jQuery FormData package
     $name    = isset($_POST["name"]) ? strip_tags(trim($_POST["name"])) : '';
     $email   = isset($_POST["email"]) ? filter_var(trim($_POST["email"]), FILTER_SANITIZE_EMAIL) : '';
@@ -36,20 +70,20 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         $mail->isSMTP();
         $mail->Host       = 'smtp.gmail.com';
         $mail->SMTPAuth   = true;
-        $mail->Username   = 'sneeture@gmail.com';             
+        $mail->Username   = 'sneeture@gmail.com';
         $mail->Password   = 'pflh uylf kyjf rxdw'; // Your Google App Password
-        $mail->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;    
-        $mail->Port       = 587;                               
+        $mail->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
+        $mail->Port       = 587;
 
         // --- ENVELOPE ROUTING STRUCTURE ---
         $mail->setFrom('sneeture@gmail.com', 'Sneeture Contact Form');
-        $mail->addAddress('sneeture@gmail.com');               
-        $mail->addReplyTo($email, $name);                      
+        $mail->addAddress('sneeture@gmail.com');
+        $mail->addReplyTo($email, $name);
 
         // --- MESSAGE CONTENT ---
         $mail->isHTML(true);
         $mail->Subject = "New Inquiry from " . $name . " [Sneeture Form]";
-        
+
         // Formatted Email Body including the new Phone row
         $mail->Body    = "
         <html>
@@ -67,13 +101,11 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         ";
 
         $mail->send();
-        
+
         http_response_code(200);
         echo "Success";
-
     } catch (Exception $e) {
         http_response_code(500);
         echo "Mailer Error details: {$mail->ErrorInfo}";
     }
 }
-?>
